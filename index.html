@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>宝箱抽選ゲーム - 淳専用5000チャレンジ究極版(一発勝負)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;900&display=swap');
+        
+        /* 統合テーマカラーの定義 */
+        :root, [data-theme="standard"] {
+            --bg-main: #0f172a;
+            --bg-screen: #020617;
+            --primary: #2563eb;
+            --primary-light: #3b82f6;
+            --accent: #818cf8;
+            --text-main: #ffffff;
+            --text-muted: #94a3b8;
+            --panel-bg: rgba(30, 41, 59, 0.8);
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+        [data-theme="cyber"] {
+            --bg-main: #1a0b2e;
+            --bg-screen: #0f0518;
+            --primary: #c026d3;
+            --primary-light: #d946ef;
+            --accent: #22d3ee;
+            --text-main: #ffffff;
+            --text-muted: #a78bfa;
+            --panel-bg: rgba(46, 16, 101, 0.8);
+            --border-color: rgba(255, 255, 255, 0.15);
+        }
+        [data-theme="magma"] {
+            --bg-main: #2a0a0a;
+            --bg-screen: #1a0505;
+            --primary: #dc2626;
+            --primary-light: #ef4444;
+            --accent: #fb923c;
+            --text-main: #ffffff;
+            --text-muted: #fca5a5;
+            --panel-bg: rgba(69, 10, 10, 0.8);
+            --border-color: rgba(255, 255, 255, 0.1);
+        }
+        [data-theme="light"] {
+            --bg-main: #f8fafc;
+            --bg-screen: #f1f5f9;
+            --primary: #0ea5e9;
+            --primary-light: #38bdf8;
+            --accent: #6366f1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --panel-bg: rgba(255, 255, 255, 0.85);
+            --border-color: rgba(0, 0, 0, 0.08);
+        }
+
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            touch-action: manipulation;
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        .screen {
+            position: fixed;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        #start-bg {
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            background-color: var(--bg-screen);
+            transition: background-color 0.5s ease;
+        }
+
+        .game-circle {
+            position: absolute;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            will-change: transform;
+            opacity: 0.9;
+            border: 2px solid var(--border-color);
+            transition: border-color 0.5s ease;
+        }
+
+        .btn-shine { position: relative; overflow: hidden; }
+        .btn-shine::after {
+            content: "";
+            position: absolute;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+            transform: rotate(45deg);
+            animation: shine 3s infinite;
+        }
+        @keyframes shine { 0% { left: -100%; } 20% { left: 100%; } 100% { left: 100%; } }
+
+        .theme-btn {
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .theme-btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.3);
+        }
+
+        .chest {
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            touch-action: manipulation;
+        }
+        .chest:hover { transform: scale(1.1); }
+        .chest:active { transform: scale(0.9); }
+        .chest.opened {
+            transform: scale(1.2);
+            filter: drop-shadow(0 0 20px rgba(250, 204, 21, 0.8));
+        }
+        .chest.dimmed {
+            opacity: 0.3;
+            transform: scale(0.9);
+            filter: grayscale(100%);
+        }
+        .chest-svg { width: 100px; height: 100px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.2)); transition: all 0.3s ease; }
+
+        .shake {
+            animation: shake-anim 0.3s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake-anim {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px) rotate(-1deg); }
+            40% { transform: translateX(10px) rotate(1deg); }
+            60% { transform: translateX(-10px) rotate(-1deg); }
+            80% { transform: translateX(10px) rotate(1deg); }
+        }
+
+        .log-container {
+            max-height: 60dvh;
+            overflow-y: auto;
+            width: 100%;
+            padding-right: 8px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .log-item {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            margin-bottom: 8px;
+            padding: 12px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-hitbox {
+            position: absolute;
+            top: 0; width: 80px; height: 80px;
+            z-index: 100;
+        }
+        .admin-hitbox-left { left: 0; }
+        .admin-hitbox-right { right: 0; }
+        
+        .presentation-area {
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .loader {
+            width: 20px; height: 20px;
+            border: 3px solid var(--text-muted); border-bottom-color: transparent; border-radius: 50%;
+            display: inline-block; animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 虹色演出用クラス */
+        .text-rainbow {
+            background: linear-gradient(to right, #ff0000, #ff7f00, #eab308, #22c55e, #3b82f6, #8b5cf6, #ec4899);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: rainbow-anim 3s linear infinite;
+            background-size: 200% auto;
+        }
+        .shadow-rainbow {
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.8));
+        }
+        @keyframes rainbow-anim {
+            0% { background-position: 0% center; }
+            100% { background-position: -200% center; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="screen active items-center justify-center p-8">
+        <div id="start-bg"></div>
+        <div class="z-20 text-center flex flex-col items-center max-w-sm w-full">
+            <p class="text-red-600 font-black text-3xl mb-4 animate-bounce tracking-tighter">
+                準備はいいか！塚田淳！
+            </p>
+            <h1 class="text-4xl font-black mb-10 tracking-tighter text-[var(--text-main)] text-center leading-tight drop-shadow-md transition-colors duration-500">
+                宝箱抽選<br><span class="text-[var(--accent)] text-5xl">ゲーム</span>
+            </h1>
+
+            <div class="mb-8 w-full">
+                <p class="text-[12px] text-[var(--text-muted)] font-bold mb-3 uppercase tracking-widest text-center transition-colors">テーマカラーを選ぼう！</p>
+                <div class="flex justify-center gap-3">
+                    <button id="theme-standard" onclick="setTheme('standard')" class="theme-btn w-11 h-11 rounded-full bg-blue-500 border-4 border-white scale-110 shadow-[0_0_15px_rgba(59,130,246,0.6)] transition-all opacity-100"></button>
+                    <button id="theme-cyber" onclick="setTheme('cyber')" class="theme-btn w-11 h-11 rounded-full bg-fuchsia-500 border-4 border-transparent scale-100 opacity-50 transition-all"></button>
+                    <button id="theme-magma" onclick="setTheme('magma')" class="theme-btn w-11 h-11 rounded-full bg-red-500 border-4 border-transparent scale-100 opacity-50 transition-all"></button>
+                    <button id="theme-light" onclick="setTheme('light')" class="theme-btn w-11 h-11 rounded-full bg-slate-100 border-4 border-transparent scale-100 opacity-50 transition-all"></button>
+                </div>
+            </div>
+            
+            <button id="start-btn" disabled onclick="startGame()" class="w-full bg-[var(--primary)] text-white py-5 rounded-3xl font-black text-2xl shadow-xl active:scale-95 transition-transform mb-4 opacity-50 cursor-not-allowed">
+                通信中...
+            </button>
+
+            <button onclick="showLog()" class="w-full bg-[var(--panel-bg)] text-[var(--text-muted)] py-3 rounded-2xl font-bold text-lg border border-[var(--border-color)] shadow-sm active:scale-95 transition">
+                <span>ログを見る（共有）</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="treasure-screen" class="screen items-center justify-center p-8 bg-[var(--bg-main)] bg-opacity-95">
+        <div class="text-center w-full">
+            <h2 class="text-3xl font-black text-yellow-500 mb-2 drop-shadow-md">運命の選択</h2>
+            <p id="treasure-msg" class="text-[var(--text-main)] text-lg mb-12 font-bold italic transition-opacity duration-300">運命の報酬を選べ、塚田淳！</p>
+            <div class="flex justify-around items-center w-full max-w-md gap-4 mx-auto" id="chest-container">
+                <div class="chest" id="chest-0" onclick="openChest(0)">
+                    <svg class="chest-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="10" width="20" height="10" rx="2" fill="#8B4513" stroke="#FBBF24" stroke-width="1.5"/>
+                        <path d="M2 10C2 7 5 5 12 5C19 5 22 7 22 10" fill="#A0522D" stroke="#FBBF24" stroke-width="1.5"/>
+                        <rect x="10" y="9" width="4" height="3" rx="1" fill="#FBBF24"/>
+                    </svg>
+                    <p class="mt-2 text-[10px] font-bold text-yellow-500 uppercase tracking-widest drop-shadow-sm chest-label">宝箱 A</p>
+                </div>
+                <div class="chest" id="chest-1" onclick="openChest(1)">
+                    <svg class="chest-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="10" width="20" height="10" rx="2" fill="#8B4513" stroke="#FBBF24" stroke-width="1.5"/>
+                        <path d="M2 10C2 7 5 5 12 5C19 5 22 7 22 10" fill="#A0522D" stroke="#FBBF24" stroke-width="1.5"/>
+                        <rect x="10" y="9" width="4" height="3" rx="1" fill="#FBBF24"/>
+                    </svg>
+                    <p class="mt-2 text-[10px] font-bold text-yellow-500 uppercase tracking-widest drop-shadow-sm chest-label">宝箱 B</p>
+                </div>
+                <div class="chest" id="chest-2" onclick="openChest(2)">
+                    <svg class="chest-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="10" width="20" height="10" rx="2" fill="#8B4513" stroke="#FBBF24" stroke-width="1.5"/>
+                        <path d="M2 10C2 7 5 5 12 5C19 5 22 7 22 10" fill="#A0522D" stroke="#FBBF24" stroke-width="1.5"/>
+                        <rect x="10" y="9" width="4" height="3" rx="1" fill="#FBBF24"/>
+                    </svg>
+                    <p class="mt-2 text-[10px] font-bold text-yellow-500 uppercase tracking-widest drop-shadow-sm chest-label">宝箱 C</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="double-up-screen" class="screen items-center justify-center p-8 bg-[var(--bg-main)] bg-opacity-95">
+        <div class="text-center w-full">
+            <p class="text-red-600 font-black text-2xl sm:text-3xl mb-4 animate-bounce tracking-tighter">準備はいいか！塚田淳！</p>
+            
+            <h2 id="double-up-title" class="font-black text-rose-500 mb-6 drop-shadow-md animate-pulse tracking-tighter flex flex-col items-center gap-1">
+                <span class="text-3xl sm:text-4xl w-full">ダブルアップチャレンジ</span>
+                <span class="text-xl sm:text-2xl text-rose-400 drop-shadow-sm">(1回目)</span>
+            </h2>
+            
+            <p class="text-[var(--text-muted)] text-lg mb-8 font-bold italic">現在の報酬: <span id="current-reward-text" class="text-3xl text-blue-500 drop-shadow-md">0円</span></p>
+
+            <div id="double-up-actions" class="flex flex-col gap-4 w-full max-w-sm mx-auto">
+                <div class="bg-[var(--panel-bg)] border border-[var(--border-color)] rounded-xl p-3 mb-2 shadow-lg">
+                    <p class="text-cyan-500 font-black text-xl mb-1 tracking-wider drop-shadow-sm">勝率 50%</p>
+                    <p class="text-[var(--text-muted)] text-sm">成功すれば報酬<span class="text-yellow-500 font-bold text-xl ml-1">2倍</span>！<br>失敗すれば<span class="text-rose-500 font-bold">すべて没収</span>。</p>
+                </div>
+                
+                <button onclick="playDoubleUp()" class="btn-shine w-full bg-rose-600 text-white py-4 rounded-3xl font-black text-2xl shadow-[0_4px_15px_rgba(225,29,72,0.4)] active:scale-95 transition-transform">挑戦する</button>
+                <button onclick="declineDoubleUp()" class="w-full bg-[var(--panel-bg)] border border-[var(--border-color)] text-[var(--text-muted)] py-3 rounded-2xl font-bold text-lg shadow-sm active:scale-95 transition">やめておく (確定)</button>
+            </div>
+
+            <div id="double-up-presentation" class="hidden w-full max-w-sm mx-auto presentation-area mt-4">
+                <div id="double-up-roulette" class="hidden w-full flex-col items-center justify-center">
+                    <p id="roulette-status-text" class="text-[var(--text-muted)] font-bold mb-4 animate-pulse text-lg">抽選中...</p>
+                    <div id="roulette-box" class="w-full bg-[var(--panel-bg)] border-4 border-[var(--border-color)] rounded-2xl p-8 text-center transition-colors duration-75 shadow-2xl">
+                        <span id="roulette-text" class="text-5xl font-black text-[var(--text-main)] drop-shadow-md">運命</span>
+                    </div>
+                </div>
+                <div id="double-up-result" class="hidden w-full flex-col items-center justify-center opacity-0 transition-opacity duration-300">
+                    <div id="double-up-result-text" class="text-6xl sm:text-7xl font-black transform scale-50 transition-transform duration-500"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="clear-screen" class="screen items-center justify-center p-6 bg-[var(--bg-main)]">
+        <div class="text-7xl mb-4 animate-pulse drop-shadow-md">👑</div>
+        <h2 class="text-2xl font-black mb-6 text-[var(--accent)] uppercase tracking-tighter text-center drop-shadow-sm">伝説達成</h2>
+        <div class="bg-[var(--panel-bg)] border border-[var(--border-color)] rounded-[2.5rem] p-8 w-full max-w-xs mb-8 text-center relative overflow-hidden shadow-2xl">
+            <div id="timestamp" class="text-[10px] font-bold text-[var(--text-muted)] mb-4 uppercase tracking-widest whitespace-pre-line"></div>
+            <p class="text-[var(--text-muted)] text-[10px] font-bold uppercase tracking-[0.2em] mb-2 italic">獲得報酬</p>
+            <p id="bonus-value-text" class="text-5xl font-black italic tracking-tighter mb-4 text-[var(--text-main)] drop-shadow-md">0円</p>
+            <div class="border-t border-[var(--border-color)] pt-4">
+                <p class="text-[10px] text-[var(--text-muted)] font-bold tracking-wider italic">認定プレイヤー: <span class="text-[var(--text-main)] font-black">塚田淳</span></p>
+            </div>
+        </div>
+        <p class="text-yellow-500 font-black mb-8 text-center text-xl animate-bounce drop-shadow-sm">最高の記録だ、塚田淳！！</p>
+        <button onclick="backToStart()" class="w-full max-w-xs bg-[var(--primary)] py-5 rounded-3xl font-black text-xl text-white shadow-xl active:scale-95 transition">タイトルに戻る</button>
+    </div>
+
+    <div id="log-screen" class="screen items-center justify-center p-6 bg-[var(--bg-main)]">
+        <div class="admin-hitbox admin-hitbox-left" onclick="handleAdminTap('left')"></div>
+        <div class="admin-hitbox admin-hitbox-right" onclick="handleAdminTap('right')"></div>
+        
+        <h2 class="text-2xl font-black mb-6 text-[var(--accent)] uppercase tracking-tighter text-center italic drop-shadow-sm">共有：栄光の記録</h2>
+        <div id="log-list" class="log-container relative z-10">
+            <div class="flex justify-center py-10"><span class="loader"></span></div>
+        </div>
+        <button onclick="backToStartFromLog()" class="mt-8 w-full max-w-xs bg-[var(--panel-bg)] border border-[var(--border-color)] text-[var(--text-main)] py-4 rounded-3xl font-black text-xl shadow-lg active:scale-95 transition relative z-10">戻る</button>
+    </div>
+
+    <div id="admin-confirm-modal" style="display: none;" class="fixed inset-0 bg-black/80 z-[200] items-center justify-center p-4">
+        <div class="bg-slate-800 p-6 rounded-2xl w-full max-w-sm text-center border border-rose-500/50 shadow-2xl">
+            <h3 class="text-xl font-black text-rose-500 mb-4">【管理者認証】</h3>
+            <p class="mb-6 font-bold text-white text-sm">すべての共有ログを消去しますか？<br>この操作は取り消せません。</p>
+            <div class="flex gap-4">
+                <button onclick="cancelAdminClear()" class="flex-1 py-3 bg-slate-600 text-white rounded-xl font-bold active:scale-95 transition">キャンセル</button>
+                <button onclick="executeAdminClear()" class="flex-1 py-3 bg-rose-600 text-white rounded-xl font-bold shadow-lg shadow-rose-600/20 active:scale-95 transition">消去する</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, getDocs, deleteDoc, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyD9TtJvfUILwBzsDjXAlZBH5R5Khp1pRzA",
+            authDomain: "jungame.firebaseapp.com",
+            projectId: "jungame",
+            storageBucket: "jungame.firebasestorage.app",
+            messagingSenderId: "410177738553",
+            appId: "1:410177738553:web:56d7e876c1c7b4333a7ae8",
+            measurementId: "G-QGL9HRKVHX"
+        };
+        
+        let db, auth;
+        const appId = 'atsushi-5000-challenge-final'; 
+        let currentUser = null;
+        let hasPlayed = false; // ★プレイ済みかどうかのフラグ
+        
+        // ★スタートボタンの状態を制御する関数
+        function updateStartButton() {
+            const btn = document.getElementById('start-btn');
+            if (!btn) return;
+            
+            if (hasPlayed) {
+                // プレイ済みの場合は完全にロックする
+                btn.disabled = true;
+                btn.innerText = "記録済み（プレイ不可）";
+                btn.classList.add('opacity-50', 'cursor-not-allowed', 'bg-slate-600');
+                btn.classList.remove('btn-shine', 'bg-[var(--primary)]');
+            } else {
+                // まだプレイしていない場合は有効化する
+                btn.disabled = false;
+                btn.innerText = "チャレンジスタート";
+                btn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-slate-600');
+                btn.classList.add('btn-shine', 'bg-[var(--primary)]');
+            }
+        }
+
+        async function initFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // ローカルストレージでの簡易チェック
+                if (localStorage.getItem(`hasPlayed_${appId}`)) {
+                    hasPlayed = true;
+                }
+
+                onAuthStateChanged(auth, async (user) => { 
+                    currentUser = user; 
+                    if (user) {
+                        try {
+                            // サーバー側でのプレイ済みチェック
+                            const userDoc = doc(db, 'artifacts', appId, 'users', user.uid);
+                            const snap = await getDoc(userDoc);
+                            if(snap.exists() && snap.data().hasPlayed) {
+                                hasPlayed = true;
+                                localStorage.setItem(`hasPlayed_${appId}`, 'true');
+                            }
+                        } catch(e) { console.error("User data check failed.", e); }
+                    }
+                    updateStartButton();
+                });
+                await signInAnonymously(auth);
+            } catch (err) { 
+                console.error("Firebase init failed.", err); 
+                updateStartButton();
+            }
+        }
+        initFirebase();
+
+        // === テーマ定義 ===
+        const THEMES = {
+            standard: { colors: ['#FF6B6B', '#4D96FF', '#6BCB77', '#FFD93D', '#917FB3', '#FF87CA', '#00D7FF'] },
+            cyber: { colors: ['#FF00FF', '#00FFFF', '#39FF14', '#9D00FF', '#FF007F', '#00FF9D'] },
+            magma: { colors: ['#FF0000', '#FF4500', '#FF8C00', '#FFD700', '#8B0000', '#DC143C'] },
+            light: { colors: ['#FFB3BA', '#FFDFBA', '#FFFFBA', '#BAFFC9', '#BAE1FF', '#E8BAFF', '#A0E8AF'] }
+        };
+
+        let currentTheme = 'standard';
+        let anim, chestValues = [];
+        let isChestOpened = false;
+        let currentReward = 0; 
+        let doubleUpCount = 0;
+        
+        // 管理者モードタップ処理
+        let leftTap = 0, lastTap = 0;
+        window.handleAdminTap = (side) => {
+            const now = Date.now();
+            if (now - lastTap > 2000) leftTap = 0;
+            lastTap = now;
+            if (side === 'left') leftTap++;
+            else if (side === 'right' && leftTap >= 3) {
+                leftTap = 0;
+                document.getElementById('admin-confirm-modal').style.display = 'flex';
+            }
+        };
+
+        window.cancelAdminClear = () => { document.getElementById('admin-confirm-modal').style.display = 'none'; };
+        window.executeAdminClear = async () => {
+            document.getElementById('admin-confirm-modal').style.display = 'none';
+            if (db && currentUser) {
+                const logCol = collection(db, 'artifacts', appId, 'public', 'data', 'logs');
+                const snap = await getDocs(logCol);
+                for (const d of snap.docs) { await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'logs', d.id)); }
+            }
+        };
+
+        function getRewardColorClass(reward) {
+            if (reward === 0) return { class: 'text-slate-500', shadow: 'none' };
+            if (reward === 1500) return { class: 'text-sky-400', shadow: 'drop-shadow-[0_0_8px_rgba(56,189,248,0.6)]' }; 
+            if (reward === 2500) return { class: 'text-blue-500', shadow: 'drop-shadow-[0_0_10px_rgba(59,130,246,0.6)]' }; 
+            if (reward === 3000) return { class: 'text-indigo-500 font-black', shadow: 'drop-shadow-[0_0_12px_rgba(99,102,241,0.6)]' }; 
+            if (reward === 3500) return { class: 'text-purple-500 font-black', shadow: 'drop-shadow-[0_0_12px_rgba(168,85,247,0.6)]' }; 
+            if (reward === 5000) return { class: 'text-fuchsia-500 font-black', shadow: 'drop-shadow-[0_0_15px_rgba(217,70,239,0.7)]' }; 
+            if (reward === 6000) return { class: 'text-orange-500 font-black', shadow: 'drop-shadow-[0_0_15px_rgba(249,115,22,0.8)]' }; 
+            if (reward === 7000) return { class: 'text-red-500 font-black animate-pulse', shadow: 'drop-shadow-[0_0_20px_rgba(239,68,68,0.8)]' }; 
+            if (reward === 10000) return { class: 'text-rose-600 font-black animate-pulse', shadow: 'drop-shadow-[0_0_20px_rgba(225,29,72,0.9)]' }; 
+            if (reward === 14000) return { class: 'text-rainbow font-black', shadow: 'shadow-rainbow' }; 
+            return { class: 'text-[var(--text-main)]', shadow: 'none' };
+        }
+
+        let audioCtx;
+        function initAudio() { 
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); 
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            
+            if (type === 'correct') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(1320, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'wrong') {
+                const playB = (t) => {
+                    const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.type = 'square';
+                    o.frequency.setValueAtTime(120, t); g.gain.setValueAtTime(0.1, t);
+                    g.gain.linearRampToValueAtTime(0, t + 0.1); o.start(t); o.stop(t + 0.1);
+                };
+                playB(now); playB(now + 0.15); 
+            } else if (type === 'tick') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(1000, now + 0.05);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            } else if (type === 'treasure') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.2);
+                osc.frequency.exponentialRampToValueAtTime(1760, now + 0.4);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.6);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            }
+        }
+
+        window.setTheme = (themeName) => {
+            currentTheme = themeName;
+            document.documentElement.setAttribute('data-theme', themeName);
+            
+            const themesInfo = {
+                standard: { shadow: 'rgba(59,130,246,0.6)', border: 'white' },
+                cyber: { shadow: 'rgba(217,70,239,0.6)', border: 'white' },
+                magma: { shadow: 'rgba(239,68,68,0.6)', border: 'white' },
+                light: { shadow: 'rgba(14,165,233,0.5)', border: '#0f172a' }
+            };
+            
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                const tName = btn.id.replace('theme-', '');
+                if (tName === themeName) {
+                    btn.classList.remove('border-transparent', 'scale-100', 'opacity-50');
+                    btn.classList.add('scale-110', 'opacity-100');
+                    btn.style.borderColor = themesInfo[tName].border;
+                    btn.style.boxShadow = `0 0 15px ${themesInfo[tName].shadow}`;
+                } else {
+                    btn.classList.add('border-transparent', 'scale-100', 'opacity-50');
+                    btn.classList.remove('scale-110', 'opacity-100');
+                    btn.style.borderColor = 'transparent';
+                    btn.style.boxShadow = 'none';
+                }
+            });
+
+            initStartBg();
+        };
+
+        class Circle {
+            constructor(parent) {
+                this.parent = parent; this.size = 40 + Math.random() * 40; this.el = document.createElement('div');
+                this.el.className = 'game-circle'; this.el.style.width = `${this.size}px`; this.el.style.height = `${this.size}px`;
+                
+                const colors = THEMES[currentTheme].colors;
+                this.el.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                
+                this.x = Math.random() * (parent.clientWidth - this.size); this.y = Math.random() * (parent.clientHeight - this.size);
+                
+                const spd = 0.6; this.dx = (Math.random() - 0.5) * spd * 4; this.dy = (Math.random() - 0.5) * spd * 4;
+                parent.appendChild(this.el);
+            }
+            update() {
+                const w = this.parent.clientWidth, h = this.parent.clientHeight;
+                if (w === 0 || h === 0) return;
+
+                this.x += this.dx; this.y += this.dy;
+                if (this.x <= 0) { this.x = 0; this.dx = Math.abs(this.dx); }
+                else if (this.x + this.size >= w) { this.x = w - this.size; this.dx = -Math.abs(this.dx); }
+                if (this.y <= 0) { this.y = 0; this.dy = Math.abs(this.dy); }
+                else if (this.y + this.size >= h) { this.y = h - this.size; this.dy = -Math.abs(this.dy); }
+                this.el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+            }
+        }
+
+        window.startGame = () => {
+            // ★二重チェック：万が一ボタンが押されても弾く
+            if (hasPlayed) {
+                alert("すでに記録済みのため、再プレイはできません。");
+                return;
+            }
+
+            initAudio();
+            document.getElementById('start-screen').classList.remove('active');
+            prepareTreasure();
+        };
+
+        let unsubscribeLogs = null;
+        window.showLog = async () => {
+            document.getElementById('start-screen').classList.remove('active');
+            document.getElementById('log-screen').classList.add('active');
+            
+            const listEl = document.getElementById('log-list');
+            
+            if (!db) {
+                listEl.innerHTML = '<p class="text-[var(--text-muted)] text-center py-8">接続エラー</p>';
+                return;
+            }
+
+            if (!currentUser && auth) {
+                try {
+                    const userCred = await signInAnonymously(auth);
+                    currentUser = userCred.user;
+                } catch(e) {
+                    listEl.innerHTML = '<p class="text-[var(--text-muted)] text-center py-8">認証エラー</p>';
+                    return;
+                }
+            }
+
+            if (unsubscribeLogs) unsubscribeLogs();
+            const logCol = collection(db, 'artifacts', appId, 'public', 'data', 'logs');
+            unsubscribeLogs = onSnapshot(logCol, (snap) => {
+                const logs = snap.docs.map(d => d.data()).sort((a, b) => {
+                    const timeA = a.localTime || (a.timestamp?.seconds * 1000) || 0;
+                    const timeB = b.localTime || (b.timestamp?.seconds * 1000) || 0;
+                    return timeB - timeA;
+                });
+
+                if (logs.length === 0) { listEl.innerHTML = '<p class="text-[var(--text-muted)] text-center py-8">記録なし</p>'; return; }
+                
+                listEl.innerHTML = logs.map(l => {
+                    const styleInfo = getRewardColorClass(l.reward || 0);
+                    const formattedReward = `${(l.reward || 0).toLocaleString()}円`;
+                    
+                    return `
+                    <div class="log-item">
+                        <div>
+                            <div class="text-[10px] text-[var(--text-muted)]">${l.date} ${l.time}</div>
+                            <div class="text-xs text-[var(--accent)] font-black drop-shadow-sm">CLEARED</div>
+                        </div>
+                        <div class="text-2xl font-black italic ${styleInfo.class} ${styleInfo.shadow}">${formattedReward}</div>
+                    </div>`;
+                }).join('');
+            });
+        };
+
+        window.backToStartFromLog = () => {
+            document.getElementById('log-screen').classList.remove('active');
+            document.getElementById('start-screen').classList.add('active');
+            if (unsubscribeLogs) unsubscribeLogs();
+        };
+
+        window.backToStart = () => {
+            document.getElementById('clear-screen').classList.remove('active');
+            document.getElementById('start-screen').classList.add('active');
+            
+            document.getElementById('double-up-actions').classList.remove('hidden');
+            document.getElementById('double-up-presentation').classList.add('hidden');
+            document.getElementById('double-up-roulette').classList.add('hidden');
+            document.getElementById('double-up-result').classList.add('hidden');
+            document.getElementById('double-up-result').classList.add('opacity-0');
+            
+            initStartBg();
+        };
+
+        function updateRewardDisplay(elId, amount) {
+            const el = document.getElementById(elId);
+            const styleInfo = getRewardColorClass(amount);
+            el.innerText = `${amount.toLocaleString()}円`;
+            el.className = `text-3xl transition-all duration-500 ${styleInfo.class} ${styleInfo.shadow}`;
+        }
+
+        function prepareTreasure() {
+            isChestOpened = false;
+            
+            const chests = document.querySelectorAll('.chest');
+            const labels = ['宝箱 A', '宝箱 B', '宝箱 C'];
+            chests.forEach((chest, index) => {
+                chest.classList.remove('opened', 'dimmed');
+                const label = chest.querySelector('.chest-label');
+                if (label) {
+                    label.innerText = labels[index];
+                }
+            });
+            document.getElementById('treasure-msg').innerText = "運命の報酬を選べ、塚田淳！";
+
+            document.getElementById('treasure-screen').classList.add('active');
+            
+            let array = [1500, 2500, 3500];
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            chestValues = array;
+        }
+
+        window.openChest = (index) => {
+            if (isChestOpened) return;
+            isChestOpened = true; 
+            playSound('treasure');
+            currentReward = chestValues[index];
+            
+            const chests = document.querySelectorAll('.chest');
+            chests.forEach((chest, i) => {
+                if (i === index) {
+                    chest.classList.add('opened');
+                    const label = chest.querySelector('.chest-label');
+                    if(label) label.innerText = `${currentReward}円`;
+                } else {
+                    chest.classList.add('dimmed');
+                }
+            });
+
+            document.getElementById('treasure-msg').innerText = "運命の扉が開かれた...！";
+
+            setTimeout(() => {
+                doubleUpCount = 0;
+                
+                document.getElementById('double-up-title').innerHTML = `
+                    <span class="text-3xl sm:text-4xl w-full">ダブルアップチャレンジ</span>
+                    <span class="text-xl sm:text-2xl text-rose-400 drop-shadow-sm">(1回目)</span>
+                `;
+                
+                updateRewardDisplay('current-reward-text', currentReward);
+                
+                document.getElementById('double-up-actions').classList.remove('hidden');
+                document.getElementById('double-up-presentation').classList.add('hidden');
+                document.getElementById('double-up-roulette').classList.add('hidden');
+                document.getElementById('double-up-roulette').classList.remove('flex');
+                document.getElementById('double-up-result').classList.add('hidden');
+                document.getElementById('double-up-result').classList.remove('flex');
+                document.getElementById('double-up-result').classList.add('opacity-0');
+                
+                const statusText = document.getElementById('roulette-status-text');
+                if(statusText) {
+                    statusText.innerText = "抽選中...";
+                    statusText.className = "text-[var(--text-muted)] font-bold mb-4 animate-pulse text-lg";
+                }
+                
+                document.getElementById('treasure-screen').classList.remove('active');
+                document.getElementById('double-up-screen').classList.add('active');
+            }, 1500);
+        };
+
+        window.playDoubleUp = () => {
+            playSound('tick');
+            document.getElementById('double-up-actions').classList.add('hidden');
+            document.getElementById('double-up-presentation').classList.remove('hidden');
+            document.getElementById('double-up-roulette').classList.remove('hidden');
+            document.getElementById('double-up-roulette').classList.add('flex');
+            
+            const rBox = document.getElementById('roulette-box');
+            const rText = document.getElementById('roulette-text');
+            const statusText = document.getElementById('roulette-status-text');
+            
+            statusText.innerText = "抽選中...";
+            statusText.className = "text-[var(--text-muted)] font-bold mb-4 animate-pulse text-lg";
+            
+            const duration = 8000; 
+            const startTime = Date.now();
+            let ticks = 0;
+            const isWin = Math.random() < 0.5;
+
+            function runRoulette() {
+                const elapsed = Date.now() - startTime;
+                ticks++;
+                playSound('tick');
+
+                if (ticks % 2 === 0) {
+                    rBox.className = "w-full bg-rose-50 border-4 border-rose-400 rounded-2xl p-8 text-center shadow-[0_4px_15px_rgba(244,63,94,0.3)]";
+                    rText.innerText = "成功！？";
+                    rText.className = "text-5xl font-black text-rose-500 drop-shadow-md";
+                } else {
+                    rBox.className = "w-full bg-blue-50 border-4 border-blue-400 rounded-2xl p-8 text-center shadow-[0_4px_15px_rgba(59,130,246,0.3)]";
+                    rText.innerText = "失敗！？";
+                    rText.className = "text-5xl font-black text-blue-500 drop-shadow-md";
+                }
+
+                if (elapsed > 2000 && elapsed <= 4000) {
+                    statusText.innerText = "まだまだ！";
+                    statusText.className = "text-amber-500 font-bold mb-4 animate-pulse text-xl drop-shadow-sm";
+                } else if (elapsed > 4000 && elapsed <= 5500) {
+                    statusText.innerText = "どっちだ！？";
+                    statusText.className = "text-orange-500 font-black mb-4 animate-bounce text-2xl drop-shadow-sm";
+                } else if (elapsed > 5500 && elapsed <= 7000) {
+                    statusText.innerText = "決まるぞ！ジュン！";
+                    statusText.className = "text-rose-500 font-black mb-4 animate-ping text-3xl drop-shadow-sm";
+                } else if (elapsed > 7000) {
+                    statusText.innerText = "どっちだ！？淳！！！！";
+                    statusText.className = "text-red-600 font-black mb-4 animate-ping text-4xl drop-shadow-lg";
+                }
+
+                if (elapsed >= duration) {
+                    showDoubleUpResult(isWin);
+                } else {
+                    const progress = elapsed / duration;
+                    const delay = 50 + (progress * progress) * 350; 
+                    setTimeout(runRoulette, delay);
+                }
+            }
+            setTimeout(runRoulette, 50);
+        };
+
+        function showDoubleUpResult(isWin) {
+            const resEl = document.getElementById('double-up-result');
+            const resText = document.getElementById('double-up-result-text');
+            
+            document.getElementById('double-up-roulette').classList.add('hidden');
+            document.getElementById('double-up-roulette').classList.remove('flex');
+            resEl.classList.remove('hidden');
+            resEl.classList.add('flex');
+            
+            setTimeout(() => resEl.classList.remove('opacity-0'), 50);
+            
+            if (isWin) {
+                playSound('correct');
+                currentReward *= 2;
+                doubleUpCount++;
+                
+                resText.innerText = "成功！！";
+                resText.className = "text-6xl sm:text-7xl font-black text-yellow-500 drop-shadow-[0_0_20px_rgba(250,204,21,0.8)] transform scale-110 transition-transform duration-500";
+                
+                setTimeout(() => {
+                    updateRewardDisplay('current-reward-text', currentReward);
+                    setTimeout(() => {
+                        resEl.classList.add('opacity-0');
+                        setTimeout(() => {
+                            if (doubleUpCount < 2) {
+                                document.getElementById('double-up-title').innerHTML = `
+                                    <span class="text-3xl sm:text-4xl w-full">ダブルアップチャレンジ</span>
+                                    <span class="text-xl sm:text-2xl text-rose-400 drop-shadow-sm">(2回目)</span>
+                                `;
+                                document.getElementById('double-up-actions').classList.remove('hidden');
+                                resEl.classList.add('hidden');
+                                resEl.classList.remove('flex');
+                                document.getElementById('double-up-presentation').classList.add('hidden');
+                            } else {
+                                finishGame();
+                            }
+                        }, 300);
+                    }, 1200); 
+                }, 1000); 
+            } else {
+                playSound('wrong');
+                currentReward = 0;
+                resText.innerText = "失敗...";
+                resText.className = "text-6xl sm:text-7xl font-black text-[var(--text-muted)] drop-shadow-md transform scale-100 transition-transform duration-500";
+                
+                document.body.classList.remove('shake');
+                void document.body.offsetWidth;
+                document.body.classList.add('shake');
+
+                setTimeout(() => {
+                    updateRewardDisplay('current-reward-text', currentReward);
+                    setTimeout(() => {
+                        resEl.classList.add('opacity-0');
+                        setTimeout(() => finishGame(), 300);
+                    }, 1200); 
+                }, 1000); 
+            }
+        }
+
+        window.declineDoubleUp = () => finishGame();
+
+        async function finishGame() {
+            // 万が一2回目が実行されても無効化する
+            if (hasPlayed) return;
+
+            const bonusTextEl = document.getElementById('bonus-value-text');
+            const styleInfo = getRewardColorClass(currentReward);
+            
+            bonusTextEl.innerText = `${currentReward.toLocaleString()}円`;
+            bonusTextEl.className = `text-6xl italic tracking-tighter mb-4 transition-all duration-1000 ${styleInfo.class} ${styleInfo.shadow}`;
+
+            const now = new Date();
+            const dateStr = now.getFullYear() + '/' + ('0' + (now.getMonth() + 1)).slice(-2) + '/' + ('0' + now.getDate()).slice(-2);
+            const timeStr = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+            const timeStampEl = document.getElementById('timestamp');
+            timeStampEl.innerText = `${dateStr} ${timeStr}`;
+            
+            document.getElementById('double-up-screen').classList.remove('active');
+            document.getElementById('clear-screen').classList.add('active');
+
+            if (db && currentUser) {
+                try {
+                    // ★ログへの書き込み処理
+                    const logCol = collection(db, 'artifacts', appId, 'public', 'data', 'logs');
+                    await addDoc(logCol, { 
+                        date: dateStr, time: timeStr, reward: currentReward, 
+                        timestamp: serverTimestamp(), localTime: Date.now() 
+                    });
+                    
+                    // ★ユーザー自身のドキュメントに「プレイ済みフラグ」を立てる
+                    const userDoc = doc(db, 'artifacts', appId, 'users', currentUser.uid);
+                    await setDoc(userDoc, { hasPlayed: true }, { merge: true });
+                    
+                    // ★フラグを更新し、以降の書き込み・プレイを完全に防止する
+                    hasPlayed = true;
+                    localStorage.setItem(`hasPlayed_${appId}`, 'true');
+
+                    // スタート画面に戻った時のためにボタンをロックする
+                    updateStartButton();
+
+                } catch (e) {
+                    console.error("書き込みエラーが発生しました", e);
+                }
+            }
+        }
+
+        let bgCircles = [];
+        function initStartBg() {
+            bgCircles.forEach(c => c.el.remove()); bgCircles = [];
+            for (let i = 0; i < 8; i++) bgCircles.push(new Circle(document.getElementById('start-bg')));
+        }
+        function loop() {
+            bgCircles.forEach(c => c.update());
+            anim = requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('resize', () => { initStartBg(); });
+        window.addEventListener('DOMContentLoaded', () => { initStartBg(); loop(); });
+    </script>
+</body>
+</html>
